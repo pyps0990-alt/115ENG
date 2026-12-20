@@ -15,22 +15,29 @@ export function mountReview(host, { title, items: itemsIn, modes = null, start =
   host.replaceChildren(box);
 
   // 換題：捲到標題卡（題號點看得到），已經在畫面裡就不動
-  const scrollTop = () => { const t = box.querySelector('.review-top'); if (t && t.getBoundingClientRect().top < 70) t.scrollIntoView({ block: 'start' }); };
+  // 換題：進度列一直黏在上方；題目開頭如果被捲到進度列底下，捲回來讓題目從頭看
+  const scrollTop = () => {
+    const t = box.querySelector('.review-top'), b = box.querySelector('[data-body]');
+    if (!t || !b) return;
+    const off = t.getBoundingClientRect().bottom + 8, top = b.getBoundingClientRect().top;
+    if (top < off) scrollBy({ top: top - off });
+  };
   const draw = () => {
     const n = items.length;
     const last = i >= n - 1;
     seen.add(i);
     const left = n - seen.size;
     box.innerHTML = `
+      <div class="review-intro">
+        <h2>${esc(title)}</h2>
+        ${modes ? `<div class="seg review-seg" role="group" aria-label="檢討範圍">${modes.map((x, k) => `<button type="button" data-mode="${k}" aria-pressed="${k === m}">${esc(x.label)}</button>`).join('')}</div>` : ''}
+      </div>
       <div class="card review-top">
         <div class="review-head">
           <button class="btn small ghost" type="button" data-exit>${icon.back} 離開檢討</button>
-          ${n ? `<span class="review-count">第 ${i + 1} / ${n} 題</span>` : ''}
+          ${n ? `<span class="review-count">第 ${i + 1} / ${n} 題${n > 1 ? `<small>${left ? `還有 ${left} 題沒看` : '全部看過了'}</small>` : ''}</span>` : ''}
         </div>
-        <h2>${esc(title)}</h2>
-        ${modes ? `<div class="seg review-seg" role="group" aria-label="檢討範圍">${modes.map((x, k) => `<button type="button" data-mode="${k}" aria-pressed="${k === m}">${esc(x.label)}</button>`).join('')}</div>` : ''}
-        ${n > 1 && n <= 40 ? `<ol class="review-dots" aria-label="題目：${n - left} 題看過、${left} 題還沒看">${items.map((_, k) => `<li><button type="button" data-goto="${k}" class="${k === i ? 'now' : seen.has(k) ? 'seen' : ''}" aria-label="第 ${k + 1} 題${k === i ? '（目前）' : seen.has(k) ? '（看過）' : '（還沒看）'}"${k === i ? ' aria-current="step"' : ''}></button></li>`).join('')}</ol>
-          <p class="review-left">${left ? `還有 ${left} 題沒看` : '全部看過了'}</p>`
+        ${n > 1 && n <= 40 ? `<ol class="review-dots" aria-label="題目：${n - left} 題看過、${left} 題還沒看">${items.map((_, k) => `<li><button type="button" data-goto="${k}" class="${k === i ? 'now' : seen.has(k) ? 'seen' : ''}" aria-label="第 ${k + 1} 題${k === i ? '（目前）' : seen.has(k) ? '（看過）' : '（還沒看）'}"${k === i ? ' aria-current="step"' : ''}></button></li>`).join('')}</ol>`
         : n > 40 ? `<div class="review-bar"><span style="--w:${(seen.size / n) * 100}%"></span></div>` : ''}
       </div>
       <div class="review-body" data-body>${n ? items[i].html : `<div class="empty"><div class="big">${icon.check}</div><p>${esc(emptyText)}</p></div>`}</div>
