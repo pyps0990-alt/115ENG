@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
-const html = fs.readFileSync(new URL('../../apps-script/Admin.html', import.meta.url), 'utf8');
+const html = fs.readFileSync(new URL('../../apps-script/Admin.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n'); // Windows 取出來是 CRLF
 const i = html.indexOf('    var staleNote = null;');
 const j = html.indexOf('.getAdminData();', i) + '.getAdminData();'.length;
 assert(i > 0 && j > i);

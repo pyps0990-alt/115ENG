@@ -37,7 +37,7 @@ for (const [label, w, h] of [['m', 390, 844], ['d', 1280, 800]]) {
     await shot('r2-result');
     await p.getByRole('button', { name: /開始檢討/ }).click(); await sleep(400);
     await shot('r3-review');
-    for (let i = 0; i < 4 && await p.locator('.review-bar, .rv-card').count(); i++) {
+    for (let i = 0; i < 4 && await p.locator('.review-top, .rv-card').count(); i++) {
       const nx = p.locator('[data-next]'); if (!(await nx.count())) break;
       await nx.first().click(); await sleep(250);
     }

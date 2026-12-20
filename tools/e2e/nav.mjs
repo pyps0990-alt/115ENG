@@ -65,7 +65,7 @@ await step('登入失敗：按鈕輕抖、提示為琥珀色小字（不是紅�
   console.log('   ', JSON.stringify(info));
   assert.ok(info.shake && !info.disabled);
   assert.notEqual(info.color, 'rgb(153, 27, 27)');
-  assert.match(info.text, /確認|開始練習/);
+  assert.match(info.text, /確認|登入/);
   world.rosterKeys = null;
   await p.fill('#f-name', '陳'); 
   await p.waitForFunction(() => document.querySelector('.form-err').textContent === '');

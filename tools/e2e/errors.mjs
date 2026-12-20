@@ -55,7 +55,7 @@ const cq = { type: 'mc', dir: 'cloze', word: w('compelling'), options: ['validit
 const x = explainWrong(cq, 'validity', pool);
 assert.equal(x.err, '詞性不合');
 assert.match(x.html, /op-you/, '標出學生選的');
-assert.match(x.html, /validity[\s\S]*名詞/, '選項附詞性');
+assert.match(x.html, /validity[\s\S]*op-pos">n\.</, '選項附詞性（英文縮寫）');
 assert.doesNotMatch(x.html, /xp-answer|wt-step|xp-yours/, '作答中不顯示解題步驟與答案卡');
 const xf = explainWrong(cq, 'validity', pool, 'full');
 assert.equal(xf.err, '詞性不合');

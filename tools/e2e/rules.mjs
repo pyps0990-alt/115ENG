@@ -54,6 +54,9 @@ await assertSucceeds(getDocs(collection(anon, 'vault', KEY, 'attempts')), '學�
 await assertFails(getDocs(collection(anon, 'vault')), '不能列出名單');
 await assertFails(setDoc(doc(anon, 'vault', KEY, 'meta', 'rate'), { t: 0, n: 0 }), '不能動限頻紀錄');
 await assertFails(getDoc(doc(anon, 'private', 'fn')), '讀不到伺服器的通關密語');
+await assertSucceeds(getDoc(doc(anon, 'audio', 'abc123')), '任何人讀得到單一個朗讀音檔');
+await assertFails(getDocs(collection(anon, 'audio')), '不能列出所有音檔');
+await assertFails(setDoc(doc(anon, 'audio', 'abc123'), { b: 'x' }), '學生不能寫音檔');
 await assertFails(getDoc(doc(anon, 'secure', 'content_r1')), '學生讀不到含答案的完整題目');
 await assertFails(setDoc(doc(anon, 'vault', KEY, 'sessions', 's1'), { answers: {} }), '不能動逐題作答紀錄');
 // 檢討紀錄

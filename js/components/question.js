@@ -343,6 +343,9 @@ function spellDiff(typed, answer) {
   if (!t) return '沒有作答';
   const wrong = [];
   for (let i = 0; i < Math.min(a.length, t.length); i++) if (a[i] !== t[i]) wrong.push(i + 1);
+  // 大半都錯（或只對到一兩個字母）：一個個列出來沒有幫助，直接說拼法不對
+  const same = Math.min(a.length, t.length) - wrong.length;
+  if (wrong.length >= 3 && same <= a.length / 2) return '拼法不對';
   const parts = [];
   if (wrong.length) parts.push(`第 ${wrong.slice(0, 5).join('、')}${wrong.length > 5 ? '…' : ''} 個字母拼錯`);
   if (t.length < a.length) parts.push(`少了 ${a.length - t.length} 個字母`);
@@ -516,8 +519,8 @@ function rolesOf(q, w) {
 }
 const isPhrase = (w) => w.type === 'phrase' || /\s/.test(String(w.word).trim());
 const roleName = (codes, phrase) => codes.map((c) => NEED_NAME[c] + (phrase ? '片語' : '')).join('／');
-// 選項旁的詞性小標籤：形容詞、動詞片語…（不知道就只寫「片語」或不顯示）
-const posLabel = (q, w) => { const c = rolesOf(q, w); return c.length ? roleName(c, isPhrase(w)) : (isPhrase(w) ? '片語' : ''); };
+// 選項旁的詞性小標籤：英文縮寫 n.、v.、adj.、adv.、prep.，片語寫 phr.（完整說明句仍用中文的 roleName）
+const posLabel = (q, w) => (isPhrase(w) ? 'phr.' : rolesOf(q, w).map((c) => `${c}.`).join('／'));
 
 // 一個選項一列：記號（✓／✗）一欄；單字、詞性、「你選的」、意思同一行（放不下時意思整段換到下一行，對齊單字）；原因另起一行
 function optionRow({ text, w, ok, picked, pos, why, whyKind }) {

@@ -39,6 +39,11 @@ service cloud.firestore {
     // 老師後台儲存時寫入的公開設定與題目（學生網站只讀）。
     // 寫入者有兩個：老師的瀏覽器（登入後直接寫，學生幾乎立刻收到）與 Apps Script（專案擁有者權限，
     // 存進試算表後再寫一次做最後確認）。
+    // 單字朗讀音檔：任何人可讀單一個；只有服務帳戶（GitHub Actions，不受規則限制）寫入
+    match /audio/{id} {
+      allow get: if true;
+      allow list, create, update, delete: if false;
+    }
     match /public/{doc} {
       allow get: if true;
       allow list, delete: if false;

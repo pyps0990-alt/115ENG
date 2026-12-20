@@ -38,7 +38,7 @@ for (let i = 0; i < 200 && !done; i++) {
   if (await next.count()) await next.click();
 }
 assert.ok(done, '沒有走到成績畫面');
-assert.ok(sawMode, '第一次要選認識卡的模式');
+assert.ok(!sawMode, '第一次不再先問模式（預設直接看說明）');
 assert.equal(sawSection, 2, '每個句型做完都要看到這段的結果');
 assert.ok(answerCalls.length >= 4 && answerCalls.length <= 6, '每段 2～3 題交給伺服器批改：' + answerCalls.length);
 const txt = await p.locator('.result').textContent();

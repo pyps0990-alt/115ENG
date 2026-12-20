@@ -1,7 +1,7 @@
 import { loadIndex, loadUnit, loadUnitNow, unitCached, applyImported, addCustomUnits, loadAnalysis, analysisSig } from './data.js';
 import { getConfig, watchConfig, unitVisible, modeOn, questionCount, unitWindow, fmtWhen, unitCfg, assignmentsFor, dueLabel } from './remote-config.js';
 import { store } from './storage.js';
-import { esc, confirmDialog, scene } from './util.js';
+import { esc, confirmDialog, scene, say as sayWord, voicePref, changeVoice, warmSay } from './util.js';
 import { icon } from './icons.js';
 import { mountInlineForm, historyReady, maskName, bindAccount, openStudentDialog, cloud, trackHistory } from './student.js';
 import { LEVELS, PASS, levelsFor, quizCount } from './levels.js';
@@ -564,7 +564,7 @@ function renderHome() {
     mountInlineForm(app.querySelector('#welcome-slot'), {
       title: '輸入你的基本資料',
       desc: '',
-      button: '開始練習',
+      button: '登入',
       onSave: () => scene(() => renderHome()),
     });
     return;
@@ -633,7 +633,7 @@ function renderHome() {
     const lead = { retake: '需要補考', todo: '待檢討', open: '下一個單元' }[nextRow.k];
     app.querySelector('#next-slot').innerHTML = `<a class="next-card ${nextRow.k}" href="#/u/${esc(nextRow.u.id)}">
         <span class="nc-ic">${nextRow.ic}</span>
-        <span class="nc-txt"><span class="nc-lead">${lead}</span><b class="en" lang="en">${esc(nextRow.u.title)}</b></span>
+        <span class="nc-txt"><span class="nc-lead">${lead}</span><b class="en" lang="en">${esc(nextRow.u.title)}</b>${(() => { const w = unitWindow(config, nextRow.u.id); return w.state === 'open' && w.closeAt ? `<small class="nc-due">${esc(dueLabel(w.closeAt))}</small>` : ''; })()}</span>
         <span class="nc-go">${icon.arrowR}</span>
       </a>`;
   }
@@ -677,7 +677,9 @@ function windowText(id, done) {
   const w = unitWindow(config, id);
   if (w.state === 'before') return `${fmtWhen(w.openAt)} 開放`;
   if (w.state === 'after') return done ? '' : '已截止';
-  return w.closeAt ? `${w.extended ? '補作到' : '截止'} ${fmtWhen(w.closeAt)}` : '';
+  if (!w.closeAt) return '';
+  const days = Math.floor((w.closeAt - Date.now()) / 86400000);
+  return `${w.extended ? '補作到' : '截止'} ${fmtWhen(w.closeAt)}${days >= 1 && days <= 14 ? ` · 還剩 ${days} 天` : days < 1 ? ' · 今天' : ''}`;
 }
 
 // 單字卡片的說明：類型一行、字數一行。基礎 → 進階 → 精熟每張都一樣，不寫（單元頁有）；老師關掉某些階段時才寫出有哪幾段
@@ -918,6 +920,13 @@ function renderAccount() {
         </div>
       </div>
       <div class="set-row">
+        <div class="set-txt"><b>朗讀聲音</b></div>
+        <div class="set-seg" role="radiogroup" aria-label="朗讀聲音">
+          <button type="button" role="radio" data-voice="us"><span>美式發音</span></button>
+          <button type="button" role="radio" data-voice="uk"><span>英式發音</span></button>
+        </div>
+      </div>
+      <div class="set-row">
         <div class="set-txt"><b>外觀</b></div>
         <div class="set-seg three" role="radiogroup" aria-label="外觀">
           <button type="button" role="radio" data-theme="light">${icon.sun}<span>淺色</span></button>
@@ -946,6 +955,11 @@ function renderAccount() {
   const paintLearn = () => app.querySelectorAll('[data-learn]').forEach((b) => b.setAttribute('aria-checked', String(lp.get('learnMode') === b.dataset.learn)));
   app.querySelectorAll('[data-learn]').forEach((b) => b.addEventListener('click', () => { lp.set('learnMode', b.dataset.learn); paintLearn(); say('✓ 已儲存'); }));
   paintLearn();
+  // 朗讀聲音：存在這台裝置；選了就念一次 example 讓學生聽聽看
+  const paintVoice = () => app.querySelectorAll('[data-voice]').forEach((b) => b.setAttribute('aria-checked', String(voicePref() === b.dataset.voice)));
+  app.querySelectorAll('[data-voice]').forEach((b) => b.addEventListener('click', () => { changeVoice(b.dataset.voice); paintVoice(); say('✓ 已儲存'); sayWord('example'); }));
+  paintVoice();
+  warmSay('example');
   // 自動下一題也存在學生帳本：所有裝置都套用
   const auto = app.querySelector('[data-auto]');
   const paintAuto = () => auto.setAttribute('aria-checked', String(lp.get('auto')));

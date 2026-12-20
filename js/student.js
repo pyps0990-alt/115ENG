@@ -108,7 +108,7 @@ async function login(form) {
 }
 
 // 內嵌表單（首頁歡迎卡、測驗前）
-export function mountInlineForm(host, { title, desc, button = '開始練習', onSave }) {
+export function mountInlineForm(host, { title, desc, button = '登入', onSave }) {
   const card = el(`<form class="card welcome" novalidate>
       <div><h2>${esc(title)}</h2>${desc ? `<p class="muted" style="margin:4px 0 0">${esc(desc)}</p>` : ''}</div>
       ${formHTML(store.student() || {})}

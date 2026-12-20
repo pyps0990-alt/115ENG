@@ -254,6 +254,17 @@ export function mount(stage, ctx) {
         s.wrong.push({ q, yours, xp: xp.text });
         store.addWrong(unitId, q.word.word);
         stage.querySelector('[data-q]').insertAdjacentHTML('beforeend', xp.html);
+        // 手機：解析常在畫面下緣（被底部的「下一題」列蓋住），捲到看得見解析的開頭
+        const xpEl = stage.querySelector('[data-q]').lastElementChild;
+        requestAnimationFrame(() => {
+          if (!xpEl || !xpEl.isConnected) return;
+          const r = xpEl.getBoundingClientRect();
+          const dockTop = dockEl ? dockEl.getBoundingClientRect().top : innerHeight;
+          if (r.top > dockTop - 120) {
+            const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            scrollBy({ top: r.top - Math.max(dockTop - Math.min(r.height, dockTop * 0.55) - 16, 90), behavior: reduce ? 'auto' : 'smooth' });
+          }
+        });
         fb.className = 'feedback no';
         fb.innerHTML = ''; // 答錯不另外寫字：正確答案與錯誤類型都在下方解析裡
       }
@@ -309,15 +320,13 @@ export function mount(stage, ctx) {
       paintStepper();
       foot.hidden = true;
       dock.querySelector('[data-fb]').innerHTML = ''; // 過場卡：下方的「答對了」一起清掉
-      const w = weigh(stages, details);
-      const pct = Math.round((w.stages[si] / w.max) * 100);
       const host = stage.querySelector('[data-q]');
       host.innerHTML = `<div class="stage-card slide-in">
           <div class="stage-done"><span class="stage-badge">${icon.check}</span><div><div class="eyebrow">第 ${si + 1} 段完成</div><h2>${s.level.name}</h2></div>
-            <div class="stage-score"><div class="ss-frac"><b>${Math.round(w.stages[si])}</b><i>/ ${Math.round(w.max)}</i></div><span>${pct}%</span></div></div>
+            <div class="stage-score"><div class="ss-frac"><b>${s.qs.length - s.wrong.length}</b><i>/ ${s.qs.length} 題</i></div><span>答對</span></div></div>
           <div class="stage-next">
             <div class="eyebrow">下一段 · 第 ${si + 2} 段</div>
-            <h3>${nx.level.name}<span class="en" lang="en">${nx.level.en}</span></h3>
+            <h3>${nx.level.name}</h3>
             <p>${esc(nx.level.desc)}</p>
             <ul>${nx.level.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
           </div>
@@ -352,7 +361,7 @@ export function mount(stage, ctx) {
       const bars = `<div class="stage-bars">${stages.map((s, i) => {
         const p = Math.round((w.stages[i] / w.max) * 100);
         return `<div class="stage-bar"><span class="sb-name">${s.level.name}</span>
-          <span class="bar"><span style="--w:${p}%"></span></span><span class="sb-score">${Math.round(w.stages[i])}/${Math.round(w.max)}</span></div>`;
+          <span class="bar"><span style="--w:${p}%"></span></span><span class="sb-score">答對 ${s.qs.length - s.wrong.length}/${s.qs.length}</span></div>`;
       }).join('')}</div>`;
       const passed = pct >= PASS;
       const wasTried = official && !review && store.tried(unitId);
@@ -374,7 +383,7 @@ export function mount(stage, ctx) {
             onClick: () => play(student, stages.filter((s) => s.wrong.length).map((s) => ({ level: s.level, words: s.wrong.map((w) => w.q.word) })), false),
           });
         }
-        if (official) actions.push({ label: '逐題檢討', icon: icon.bulb, onClick: () => startReview(details) });
+        if (official) actions.push({ label: '開始檢討', icon: icon.bulb, onClick: () => startReview(details) });
         actions.push({ label: '再複習一次', icon: icon.shuffle, primary: !wrong.length, onClick: () => play(student, stagesNow(), true, true) });
       }
       const box = renderResult(stage, {

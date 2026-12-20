@@ -1,0 +1,79 @@
+# 單字朗讀音檔：不用開網頁、不用開電腦
+#  - 定時（台灣時間 7:30～22:30 每小時）：找出還沒有朗讀音檔的單字，用 Kokoro 產生美式、英式兩種聲音，寫進 Firestore audio/
+#  - 手動：Actions → 單字朗讀音檔 → Run workflow（可選只檢查）
+#  - 推到 claude/** 分支且改了這個流程或 tts_audio.py：只檢查（不寫任何東西）
+#  - 備用：Colab 筆記本 tools/brain/colab 也能跑同一支 tts_audio.py
+name: 單字朗讀音檔
+
+on:
+  schedule:
+    - cron: '37 23,0-14 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'run＝產生並寫回；check＝只檢查'
+        default: run
+        type: choice
+        options: [run, check]
+  push:
+    branches: ['claude/**']
+    paths:
+      - .github/workflows/tts-audio.yml
+      - tools/brain/tts_audio.py
+
+concurrency:
+  group: tts-audio
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      MODE: ${{ github.event_name == 'push' && 'check' || inputs.mode || 'run' }}
+      GOOGLE_APPLICATION_CREDENTIALS: /tmp/b5-sa.json
+      HF_HOME: ${{ github.workspace }}/.hf
+      PYTHONUNBUFFERED: '1'
+    defaults:
+      run:
+        shell: bash
+        working-directory: tools/brain
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 金鑰
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then echo "::error::GitHub Secrets 沒有 FIREBASE_SERVICE_ACCOUNT"; exit 1; fi
+          umask 077; printf '%s' "$SA" > "$GOOGLE_APPLICATION_CREDENTIALS"
+
+      - name: 安裝
+        run: |
+          pip install -q google-auth requests
+          if [ "$MODE" = run ]; then
+            sudo apt-get install -y -q espeak-ng > /dev/null
+            pip install -q 'torch==2.7.1' --index-url https://download.pytorch.org/whl/cpu
+            pip install -q 'kokoro==0.9.4' soundfile
+            python -m spacy download en_core_web_sm -q
+          fi
+
+      - name: 語音模型（快取）
+        if: env.MODE == 'run'
+        uses: actions/cache@v4
+        with:
+          path: .hf
+          key: hf-kokoro-82m-v1
+
+      - name: 產生音檔
+        run: python tts_audio.py "$MODE" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: 刪掉金鑰
+        if: always()
+        run: rm -f "$GOOGLE_APPLICATION_CREDENTIALS"

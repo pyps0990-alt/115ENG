@@ -91,24 +91,94 @@ if (typeof document !== 'undefined' && window.matchMedia && matchMedia('(pointer
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter') setTimeout(sync, 150); }); // 送出答案後輸入框可能被鎖住
   if (vv) vv.addEventListener('resize', sync);
 }
-// 英文發音（iPhone、電腦內建的英文語音，不用錄音檔）：sayBtn(英文) 產生 🔊 按鈕，點了就念。不支援的瀏覽器不顯示按鈕
+// 英文發音：單字、片語先用老師網站預先做好的朗讀音檔（Kokoro 語音，GitHub Actions 自動產生，存在 Firestore audio/{id}），
+// 學生可在設定選美式或英式；還沒有音檔、或是例句，就用 iPhone／電腦內建的英文語音
 const canSay = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+const canPlay = typeof window !== 'undefined' && typeof Audio !== 'undefined' && !!(window.crypto && crypto.subtle);
+export const VOICES = { us: 'af_bella', uk: 'bf_isabella' };
+export const voicePref = () => { try { return localStorage.getItem('b5p:voice') === 'uk' ? 'uk' : 'us'; } catch { return 'us'; } };
+export const setVoicePref = (v) => { try { localStorage.setItem('b5p:voice', v === 'uk' ? 'uk' : 'us'); } catch { /* 無痕模式 */ } };
 let enVoice = null;
 const pickVoice = () => {
   const vs = speechSynthesis.getVoices();
-  enVoice = vs.find((v) => /^en[-_]US/i.test(v.lang) && /Samantha|Google US|Aaron|Nicky/i.test(v.name)) || vs.find((v) => /^en[-_]US/i.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang)) || null;
+  const uk = voicePref() === 'uk';
+  const re = uk ? /^en[-_]GB/i : /^en[-_]US/i;
+  enVoice = vs.find((v) => re.test(v.lang) && (uk ? /Daniel|Kate|Serena|Google UK/i : /Samantha|Google US|Aaron|Nicky/i).test(v.name)) || vs.find((v) => re.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang)) || null;
 };
-export function say(text) {
+const plainSay = (text) => String(text).replace(/\{\d+:([^}]*)\}/g, '$1').replace(/[[\]]/g, '').trim();
+// 音檔編號：和 tools/brain/tts_audio.py 的 audio_id() 一致（小寫、空白合一，sha1 取前 24 碼）
+const normSay = (text) => plainSay(text).toLowerCase().replace(/\s+/g, ' ');
+const wordish = (t) => !!t && t.split(' ').length <= 5 && !/[.?!,;:]$/.test(t);
+async function audioId(norm, voice) {
+  const buf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`${voice}|${norm}`));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+}
+const clips = new Map(); // `${voice}|${norm}` → Promise<objectURL | null>
+function clip(norm, voice = VOICES[voicePref()]) {
+  const k = `${voice}|${norm}`;
+  if (!clips.has(k)) {
+    clips.set(k, (async () => {
+      const fb = await import('./firebase.js');
+      const bytes = await fb.loadAudio(await audioId(norm, voice));
+      return bytes ? URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' })) : null;
+    })().catch(() => { clips.delete(k); return null; }));
+  }
+  return clips.get(k);
+}
+// 畫面上出現發音鈕就先抓音檔：點下去時已經在手上，iPhone 才肯直接播（等網路回來再播會被擋）
+const ready = new Map(); // k → objectURL | null（抓完的結果，點擊時同步判斷）
+let prefetchQ = new Set();
+function prefetch(text) {
+  if (!canPlay) return;
+  const norm = normSay(text);
+  if (!wordish(norm)) return;
+  prefetchQ.add(norm);
+  if (prefetchQ.size > 1) return;
+  setTimeout(() => {
+    const voice = VOICES[voicePref()];
+    const list = [...prefetchQ]; prefetchQ = new Set();
+    list.forEach((n) => clip(n, voice).then((u) => ready.set(`${voice}|${n}`, u)));
+  }, 0);
+}
+let player = null;
+function sayTTS(text) {
   if (!canSay || !text) return;
   if (!enVoice) pickVoice();
-  const u = new SpeechSynthesisUtterance(String(text).replace(/\{\d+:([^}]*)\}/g, '$1').replace(/[[\]]/g, ''));
-  u.lang = 'en-US'; if (enVoice) u.voice = enVoice; u.rate = 0.9;
+  const u = new SpeechSynthesisUtterance(plainSay(text));
+  u.lang = voicePref() === 'uk' ? 'en-GB' : 'en-US'; if (enVoice) u.voice = enVoice; u.rate = 0.9;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
+export function say(text) {
+  if (!text) return;
+  const norm = normSay(text);
+  if (canPlay && wordish(norm)) {
+    const k = `${VOICES[voicePref()]}|${norm}`;
+    const url = ready.get(k);
+    if (url) {
+      if (canSay) speechSynthesis.cancel();
+      player = player || new Audio();
+      player.src = url;
+      player.play().catch(() => sayTTS(text));
+      return;
+    }
+    if (url === undefined) {
+      // 還沒抓過（或還在抓）：先用內建語音，背景把音檔抓好，下次點就是新聲音
+      clip(norm).then((u) => ready.set(k, u));
+    }
+  }
+  sayTTS(text);
+}
+export const changeVoice = (v) => { setVoicePref(v); enVoice = null; };
+// 兩種聲音都先抓好（設定頁切換聲音時馬上聽得到新聲音）
+export const warmSay = (text) => { if (!canPlay) return; const n = normSay(text); Object.values(VOICES).forEach((v) => clip(n, v).then((u) => ready.set(`${v}|${n}`, u))); };
 const attrEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-export const sayBtn = (text, label = '發音') => (canSay && text ? `<button class="say" type="button" data-say="${attrEsc(text)}" aria-label="${label}" title="${label}"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg></button>` : '');
-if (canSay) {
-  speechSynthesis.addEventListener?.('voiceschanged', pickVoice);
+export const sayBtn = (text, label = '發音') => {
+  if (!text || !(canSay || (canPlay && wordish(normSay(text))))) return '';
+  prefetch(text);
+  return `<button class="say" type="button" data-say="${attrEsc(text)}" aria-label="${label}" title="${label}"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg></button>`;
+};
+if (canSay) speechSynthesis.addEventListener?.('voiceschanged', pickVoice);
+if (canSay || canPlay) {
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-say]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();

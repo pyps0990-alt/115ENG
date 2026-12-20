@@ -96,7 +96,7 @@ export function mount(stage, ctx) {
           ${passageHTML()}
         </aside>
         <section class="pq-list" aria-label="閱讀測驗">
-          <div class="pq-intro"><span class="eyebrow">Questions${review ? ' · 複習' : ''}</span><span class="muted rd-hint-wide">對照課本或文章作答</span></div>
+          <div class="pq-intro"><span class="eyebrow">題目${review ? ' · 複習' : ''}</span><span class="muted rd-hint-wide">對照課本或文章作答</span></div>
           ${qs.map((q, i) => `<div class="pq" data-q="${i}">
             <div class="pq-head"><span class="pq-num">${i + 1}</span>
               <div><span class="skill">${esc(q.skill || '')}</span><div class="pq-q">${esc(q.q || '')}</div></div></div>
@@ -300,7 +300,7 @@ export function mount(stage, ctx) {
     const perfect = firstTest && details.every((d) => d.ok);
     // 全部答對：沒有要檢討的，直接視為檢討完成（才能開始複習），按鈕改成返回首頁
     if (perfect) completeReview(unitId);
-    const actions = [perfect ? { label: '返回首頁', icon: icon.home, primary: true, onClick: () => { location.hash = '#/'; } } : { label: firstTest ? '開始檢討' : '逐題檢討', icon: icon.bulb, primary: true, onClick: () => openReview(answers, keepMarks) }];
+    const actions = [perfect ? { label: '返回首頁', icon: icon.home, primary: true, onClick: () => { location.hash = '#/'; } } : { label: '開始檢討', icon: icon.bulb, primary: true, onClick: () => openReview(answers, keepMarks) }];
     if (!firstTest) actions.push({ label: '再複習一次', icon: icon.redo, onClick: () => run(student, true) });
     renderResult(stage, {
       title: review ? '複習完成' : passed ? '通過！' : '未通過',

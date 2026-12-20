@@ -2,7 +2,7 @@
 //   ① 認識：用途＋結構（公式拆成幾塊，每塊一個顏色）→ 例句（一次一句，顏色和公式一一對應；可以自己點出每一塊）→ 易錯提醒
 //   ② 檢測：1～2 題，作答後馬上對答案，不計分
 //   ③ 驗收：題庫抽這個句型的 3～4 題，計分；這一段做完就看結果
-// 全部句型做完才交卷。認識卡的模式（邊看邊找／直接看說明）由學生選一次，存在 prefs（正式版存在學生帳本）。
+// 全部句型做完才交卷。認識卡的模式預設直接看說明，卡片右上角或設定頁可改成邊看邊找，存在 prefs（正式版存在學生帳本）。
 // 版面：上方整體進度＋這一段的三個步驟；主要按鈕固定在下方（手機拇指按得到）；步驟之間依前進／後退方向滑動。
 //
 // guide（每個句型一份）：{ tag, name, use, parts: [{ t, eg }], examples: [{ en: 'Japan is {0:ten times} {1:the size} {2:of} {3:Taiwan}.', zh }], pitfall, checks: [題庫格式的題目] }
@@ -134,25 +134,12 @@ export function mountLearn(stage, { guides, items, prefs, onFinish, grade = null
   const $ = (sel) => $$(sel)[0] || null;
   const on = (sel, fn) => { const el = $(sel); if (el) el.addEventListener('click', fn); return el; };
 
-  // ---------- 第一次：選認識卡的模式 ----------
-  function chooseMode(then) {
-    stage.innerHTML = `<div class="ln-body${inScene() ? '' : ' in-r'}"><div class="ln-card ln-choose">
-      <h2>看句型說明時，你想要…</h2>
-      <p class="muted">之後可以在說明卡右上角隨時切換。</p>
-      <div class="ln-modes">
-        <button type="button" class="ln-mode" data-m="find"><span class="ln-mode-ic">${icon.target}</span><b>邊看邊找</b><span>例句先不上色，用手指把公式的每一塊劃起來，劃對就亮起來</span></button>
-        <button type="button" class="ln-mode" data-m="read"><span class="ln-mode-ic">${icon.book}</span><b>直接看說明</b><span>例句直接標好顏色，看完就往下</span></button>
-      </div>
-    </div></div>`;
-    stage.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => { prefs.set('learnMode', b.dataset.m); then(); }));
-  }
-
-  const modeSwitch = () => `<button type="button" class="ln-switch" data-switch aria-label="切換成${modeOf() === 'find' ? '直接看說明' : '邊看邊找'}">${modeOf() === 'find' ? icon.target : icon.book}<span>${modeOf() === 'find' ? '邊看邊找' : '直接看說明'}</span></button>`;
+  const modeSwitch = () => `<button type="button" class="ln-switch" data-switch aria-label="切換成${modeOf() === 'find' ? '直接看說明' : '邊看邊找'}">${modeOf() === 'find' ? icon.book : icon.target}<span>${modeOf() === 'find' ? '改成直接看' : '改成邊看邊找'}</span></button>`;
 
   // ---------- ① 認識 ----------
   function learn(step = 0, ex = 0, dir = 1) {
     if (!sections[si].examples.length) { check(0); return; } // 這個句型還沒有說明：直接檢測／驗收
-    if (!modeOf()) { chooseMode(() => learn(step, ex, dir)); return; }
+    if (!modeOf()) prefs.set('learnMode', 'read'); // 第一次先直接看說明（還沒看過說明卡，問了也不知道差別）；卡片右上角可以改成邊看邊找
     const s = sections[si], g = s.g;
     const seenKey = `learnSeen:${s.tag}`;
     const parts = g.parts || [];
@@ -160,7 +147,7 @@ export function mountLearn(stage, { guides, items, prefs, onFinish, grade = null
     let body = '', bar = '';
     if (step === 0) {
       body = `${g.use ? `<p class="ln-use">${esc(g.use)}</p>` : ''}
-        ${parts.length ? `<div class="ln-formula" role="list" aria-label="句型結構">${parts.map((p, i) => `<div class="ln-part c${i % 5}" role="listitem" style="--d:${i * 70}ms"><b>${esc(p.t)}</b>${p.eg ? `<span class="en" lang="en">${esc(p.eg)}</span>` : ''}</div>`).join('<span class="ln-plus" aria-hidden="true">+</span>')}</div>` : ''}`;
+        ${parts.length ? `<div class="ln-formula" role="list" aria-label="句型結構">${parts.map((p, i) => `<div class="ln-part c${i % 5}" role="listitem" style="--d:${i * 70}ms"><b>${esc(p.t)}</b>${p.eg && p.eg.trim().toLowerCase() !== String(p.t).trim().toLowerCase() ? `<span class="en" lang="en">${esc(p.eg)}</span>` : ''}</div>`).join('<span class="ln-plus" aria-hidden="true">+</span>')}</div>` : ''}`;
       bar = `${prefs.get(seenKey) ? '<button type="button" class="btn ghost" data-skip>已經會了，直接檢測</button>' : ''}<button type="button" class="btn primary" data-next>看例句 ${icon.arrowR}</button>`;
     } else if (step === 1) {
       const e = s.examples[ex];

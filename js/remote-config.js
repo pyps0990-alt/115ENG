@@ -158,9 +158,6 @@ export function unitWindow(c, id, now = Date.now()) {
   return { state, extended, openAt: Number.isNaN(open) ? null : open, closeAt: Number.isNaN(close) ? null : close };
 }
 // 時間一律用台灣時間顯示（老師設定的就是台灣時間），學生的手機時區設成別的地方也不會差幾個小時
-const TW_FMT = (() => {
-  try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); } catch { return null; }
-})();
 // 老師指派給這個班的作業（還沒截止的），依截止時間先後排：[{ unit, due（毫秒）, warn }]
 export function assignmentsFor(c, cls, now = Date.now()) {
   if (!c || !Array.isArray(c.assign) || !cls) return [];
@@ -172,20 +169,20 @@ export function assignmentsFor(c, cls, now = Date.now()) {
 }
 // 「11/6（五）23:59 截止 · 還剩 2 天」
 export function dueLabel(ms, now = Date.now()) {
-  const wd = '日一二三四五六'[new Date(ms + 8 * 3600000).getUTCDay()];
-  const [md, hm] = fmtWhen(ms).split(' ');
   const days = Math.floor((ms - now) / 86400000);
-  return `${md}（${wd}）${hm} 截止${days >= 1 ? ` · 還剩 ${days} 天` : ' · 今天'}`;
+  return `${fmtWhen(ms)} 截止${days >= 1 ? ` · 還剩 ${days} 天` : ' · 今天'}`;
 }
+// 台灣時間「12/31（四）23:59」；00:00 寫成前一天的 24:00（避免以為是當天晚上）；不是今年的加上年份
 export function fmtWhen(ms) {
-  const d = new Date(ms);
-  if (TW_FMT) {
-    const p = Object.fromEntries(TW_FMT.formatToParts(d).map((x) => [x.type, x.value]));
-    return `${Number(p.month)}/${Number(p.day)} ${p.hour}:${p.minute}`;
-  }
-  const t = new Date(ms + 8 * 3600 * 1000); // 沒有 Intl 時：手動換算成台灣時間
+  const midnight = twParts(ms).hm === '00:00';
+  const p = twParts(midnight ? ms - 60000 : ms);
+  const yr = p.y !== twParts(Date.now()).y ? `${p.y}/` : '';
+  return `${yr}${p.m}/${p.d}（${p.wd}）${midnight ? '24:00' : p.hm}`;
+}
+function twParts(ms) {
+  const t = new Date(ms + 8 * 3600 * 1000); // 台灣沒有日光節約：固定 UTC+8
   const q = (n) => String(n).padStart(2, '0');
-  return `${t.getUTCMonth() + 1}/${t.getUTCDate()} ${q(t.getUTCHours())}:${q(t.getUTCMinutes())}`;
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), wd: '日一二三四五六'[t.getUTCDay()], hm: `${q(t.getUTCHours())}:${q(t.getUTCMinutes())}` };
 }
 
 export const modeOn = (c, id, mode) => !(unitCfg(c, id).disabled || []).includes(mode);

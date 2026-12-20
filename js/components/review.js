@@ -9,21 +9,30 @@ export function mountReview(host, { title, items: itemsIn, modes = null, start =
   let i = 0;
   let m = start;
   let items = modes ? modes[m].items : itemsIn;
+  let seen = new Set([0]); // 看過的題目（換檢討範圍時重算）
   const box = document.createElement('div');
   box.className = 'review';
   host.replaceChildren(box);
 
+  // 換題：捲到標題卡（題號點看得到），已經在畫面裡就不動
+  const scrollTop = () => { const t = box.querySelector('.review-top'); if (t && t.getBoundingClientRect().top < 70) t.scrollIntoView({ block: 'start' }); };
   const draw = () => {
     const n = items.length;
     const last = i >= n - 1;
+    seen.add(i);
+    const left = n - seen.size;
     box.innerHTML = `
-      <div class="review-head">
-        <button class="btn small ghost" type="button" data-exit>${icon.back} 離開檢討</button>
-        <div><div class="eyebrow">Review</div><h2>${esc(title)}</h2></div>
-        ${n ? `<span class="review-count">${i + 1} / ${n}</span>` : ''}
+      <div class="card review-top">
+        <div class="review-head">
+          <button class="btn small ghost" type="button" data-exit>${icon.back} 離開檢討</button>
+          ${n ? `<span class="review-count">第 ${i + 1} / ${n} 題</span>` : ''}
+        </div>
+        <h2>${esc(title)}</h2>
+        ${modes ? `<div class="seg review-seg" role="group" aria-label="檢討範圍">${modes.map((x, k) => `<button type="button" data-mode="${k}" aria-pressed="${k === m}">${esc(x.label)}</button>`).join('')}</div>` : ''}
+        ${n > 1 && n <= 40 ? `<ol class="review-dots" aria-label="題目：${n - left} 題看過、${left} 題還沒看">${items.map((_, k) => `<li><button type="button" data-goto="${k}" class="${k === i ? 'now' : seen.has(k) ? 'seen' : ''}" aria-label="第 ${k + 1} 題${k === i ? '（目前）' : seen.has(k) ? '（看過）' : '（還沒看）'}"${k === i ? ' aria-current="step"' : ''}></button></li>`).join('')}</ol>
+          <p class="review-left">${left ? `還有 ${left} 題沒看` : '全部看過了'}</p>`
+        : n > 40 ? `<div class="review-bar"><span style="--w:${(seen.size / n) * 100}%"></span></div>` : ''}
       </div>
-      ${modes ? `<div class="seg review-seg" role="group" aria-label="檢討範圍">${modes.map((x, k) => `<button type="button" data-mode="${k}" aria-pressed="${k === m}">${esc(x.label)}</button>`).join('')}</div>` : ''}
-      ${n ? `<div class="review-bar"><span style="--w:${((i + 1) / n) * 100}%"></span></div>` : ''}
       <div class="review-body" data-body>${n ? items[i].html : `<div class="empty"><div class="big">${icon.check}</div><p>${esc(emptyText)}</p></div>`}</div>
       <div class="review-nav">
         ${n ? `<button class="btn ghost" type="button" data-prev ${i === 0 ? 'disabled' : ''}>${icon.back} 上一題</button>` : '<span></span>'}
@@ -31,11 +40,12 @@ export function mountReview(host, { title, items: itemsIn, modes = null, start =
       </div>`;
     if (n && items[i].mount) items[i].mount(box.querySelector('[data-body]'));
     box.querySelector('[data-exit]').onclick = () => onExit?.();
-    box.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { m = Number(b.dataset.mode); items = modes[m].items; i = 0; draw(); }));
-    box.querySelector('[data-prev]')?.addEventListener('click', () => { i--; draw(); box.scrollIntoView({ block: 'nearest' }); });
+    box.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { m = Number(b.dataset.mode); items = modes[m].items; i = 0; seen = new Set([0]); draw(); }));
+    box.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => { i = Number(b.dataset.goto); draw(); box.querySelector(`[data-goto="${i}"]`)?.focus(); }));
+    box.querySelector('[data-prev]')?.addEventListener('click', () => { i--; draw(); scrollTop(); });
     box.querySelector('[data-next]').onclick = () => {
       if (last) { onDone?.(); return; }
-      i++; draw(); box.scrollIntoView({ block: 'nearest' });
+      i++; draw(); scrollTop();
     };
   };
   draw();

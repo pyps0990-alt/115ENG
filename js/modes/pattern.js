@@ -106,7 +106,9 @@ export function mount(stage, ctx) {
     let qi = saved ? saved.qi : 0; let streak = saved ? saved.streak : 0; let bestStreak = saved ? saved.bestStreak : 0; let points = saved ? saved.points : 0;
     const details = saved ? saved.details : [];
     let current = null;
+    // 第一次在這台裝置做句型複習：說明抽屜先打開，讓學生知道可以回頭看說明；之後照學生上次的開關
     let peekOpen = false;
+    try { if (!localStorage.getItem('b5p:peekSeen')) { peekOpen = true; localStorage.setItem('b5p:peekSeen', '1'); } } catch { /* 無痕模式 */ }
     const t0 = Date.now() - (saved ? saved.elapsed : 0);
     // 正式測驗與複習每換一題就存一次進度（錯題重練不存）
     const persist = () => { if (!redo) progress.save(unitId, 'pattern', { review, qs, qi, streak, bestStreak, points, details, elapsed: Date.now() - t0, ...(session ? { session } : {}) }); };
@@ -222,7 +224,7 @@ export function mount(stage, ctx) {
       } else if (firstTest) actions.push({ label: '開始檢討', icon: icon.bulb, primary: true, onClick: () => startReview(details) });
       else {
         if (wrongN) actions.push({ label: `檢討錯的 ${wrongN} 題`, icon: icon.bulb, primary: true, onClick: () => startReview(details) });
-        actions.push({ label: '再練一次', icon: icon.shuffle, primary: !wrongN, onClick: () => play(student, true) });
+        actions.push({ label: '再複習一次', icon: icon.shuffle, primary: !wrongN, onClick: () => play(student, true) });
       }
       const box = renderResult(stage, {
         title: redo ? '錯題重練完成' : `${review ? '複習' : '句型練習'}${passed ? '通過！' : official ? '未通過' : '完成'}`,

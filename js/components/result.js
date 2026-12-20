@@ -46,16 +46,15 @@ export function renderResult(host, { title, pct, scoreText, pills = [], wrong = 
       <svg viewBox="0 0 120 120">
         <circle class="track" cx="60" cy="60" r="52"/>
         <circle class="val" cx="60" cy="60" r="52" style="stroke-dasharray:${CIRC};stroke-dashoffset:${CIRC}"/>
-        ${passLine && pct < PASS ? `<circle class="gap" cx="60" cy="60" r="52" style="stroke-dasharray:${(CIRC * (PASS - pct)) / 100} ${CIRC};stroke-dashoffset:${-(CIRC * pct) / 100}"/>` : ''}
         ${passLine ? `<line class="pass-tick" x1="103" y1="60" x2="117" y2="60" transform="rotate(${PASS * 3.6} 60 60)"/>` : ''}
       </svg>
       ${passLine && pct >= PASS ? `<span class="pass-badge" aria-hidden="true">${icon.check}</span>` : ''}
       <div class="ring-label"><div class="pct"><span data-num>${pct}</span><small style="font-size:.5em">%</small></div><div class="sub">${esc(scoreText || '')}</div></div>
     </div>
-    <div><h2>${esc(passLine && pct < PASS ? `還差 ${PASS - pct}%，再試一次` : title || cheer(pct))}</h2>${passLine ? `<p class="pass-gap ${pct >= PASS ? 'ok' : 'no'}">${pct >= PASS ? `已達及格線 ${PASS}%，${esc(cheer(pct))}` : `及格線 ${PASS}%，可以馬上再考一次，沒有次數限制`}</p>` : title ? `<p class="muted" style="margin:4px 0 0">${esc(cheer(pct))}</p>` : ''}</div>
+    <div><h2>${esc(passLine && pct < PASS ? `還差 ${PASS - pct}%，再試一次` : title || cheer(pct))}</h2>${passLine ? `<p class="pass-gap ${pct >= PASS ? 'ok' : 'no'}">${pct >= PASS ? `已達及格線 ${PASS}%，${esc(cheer(pct))}` : `及格線 ${PASS}%，可以馬上補考，沒有次數限制`}</p>` : title ? `<p class="muted" style="margin:4px 0 0">${esc(cheer(pct))}</p>` : ''}</div>
+    <div class="btn-row center" data-actions></div>
     ${pills.length ? `<div class="result-lines">${pills.map((p) => `<span class="hud-pill">${p}</span>`).join('')}</div>` : ''}
     ${extraHTML}
-    <div class="btn-row center" data-actions></div>
     ${wrong.length ? `<div class="wrong-list"><h3>要再複習的 ${wrong.length} 題</h3>
       ${wrong.map((w) => `<div class="wrong-item"><span class="p">${esc(w.p)}</span><span class="a">${esc(w.a)}</span>
         ${w.y != null && w.y !== '' ? `<span class="y">你的答案：${esc(w.y)}</span>` : ''}

@@ -192,6 +192,13 @@ export async function setAcks(items, on = true) {
 }
 
 // 老師後台直接讀 Firestore 的公開文件（設定 config、題目 content_<單元>）：約 0.1 秒，不用等 Apps Script 的 1～3 秒。沒有這份文件回傳 null
+// 單字朗讀音檔（GitHub Actions 用 Kokoro 產生，tools/brain/tts_audio.py）：audio/{id} 的 b 欄是 mp3；沒有就回 null
+export async function loadAudio(id) {
+  const snap = await getDoc(doc(db, 'audio', id));
+  const b = snap.exists() ? snap.data().b : null;
+  return b && typeof b.toUint8Array === 'function' ? b.toUint8Array() : null;
+}
+
 export async function readPublic(id) {
   // 題目：先讀只有老師讀得到的完整版（含答案、解析）；讀不到（還沒分開存的舊題目）才讀公開版
   if (/^content_/.test(id)) {

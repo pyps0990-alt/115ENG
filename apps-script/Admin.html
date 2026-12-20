@@ -364,10 +364,11 @@
     .dot.empty { border:2px solid #C7CFDB; background:var(--card); }
     /* 每班一段的通過率（已作答的學生裡通過的比例） */
     .strip { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:3px; height:6px; margin-top:4px; }
-    .strip i { position:relative; border-radius:3px; background:#D6DDEA; overflow:hidden; }
-    .strip i::after { content:""; position:absolute; inset:0; width:var(--p); background:var(--navy); border-radius:3px; }
+    .strip i { position:relative; border-radius:3px; background:#E35D5D; overflow:hidden; }
+    .strip i::after { content:""; position:absolute; inset:0; width:var(--p); background:var(--good-c); border-radius:3px; }
     .strip i.full::after { background:var(--good-c); }
-    .add-unit { margin:6px 10px 14px; height:42px; border-radius:12px; border:1.5px dashed var(--edge); background:none; color:var(--ink); font:inherit; font-weight:800; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; }
+    .ulist-tools { display:flex; gap:8px; align-items:center; } .ulist-tools .ulist-search { flex:1; min-width:0; } /* 新增單元放在搜尋框旁邊：清單再長也不用捲到底才找得到 */
+    .add-unit { flex:none; margin:0; padding:0 12px; height:38px; border-radius:12px; border:1.5px dashed var(--edge); background:none; color:var(--ink); font:inherit; font-weight:800; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; }
     .add-unit:hover { border-style:solid; background:var(--card); }
 
     .work { overflow:auto; position:relative; background:var(--paper); }
@@ -405,6 +406,7 @@
     .stream-row { display:grid; grid-template-columns:48px minmax(0,1fr) auto; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line-soft, #EEF1F6); font-size:.88rem; }
     .stream-row:last-child { border-bottom:0; }
     .stream-row b { color:var(--ink); }
+    .stream-row > :nth-child(2) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } /* 窄欄：班座號＋單元一行放不下就截斷，不要斷成三行 */
     .score-ok { color:var(--good-c); font-weight:900; font-variant-numeric:tabular-nums; }
     .score-no { color:var(--bad); font-weight:900; font-variant-numeric:tabular-nums; }
     .ic-w { width:1em; height:1em; flex:none; vertical-align:-.15em; margin-right:3px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
@@ -1071,7 +1073,6 @@
       /* 內容可以捲到分頁列底下（玻璃後面看得到內容） */
       .shell, .shell.list-off { padding-bottom:0 !important; }
       .work-inner, .ulist-scroll { padding-bottom:calc(110px + env(safe-area-inset-bottom, 0px)) !important; }
-      .add-unit { margin-bottom:calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
       .savebar { bottom:calc(88px + env(safe-area-inset-bottom, 0px)) !important; }
       html:has(#app-root:not([hidden])), html:has(#app-root:not([hidden])) body { background:var(--paper) !important; }
       .m-top { box-shadow:0 -60px 0 var(--navy); } /* 往上拉超過頂端時露出深藍 */
@@ -1491,9 +1492,9 @@
     html.dark #work tbody tr.row-warn:hover td { background:#33280F; }
     html.dark #work tbody tr.row-err:hover td { background:#33181C; }
     html.dark tr.row-err td, html.dark .danger-zone, html.dark #work .card.nv-danger-card { background:#2A1416; border-color:#5A2328; }
-    html.dark .strip i, html.dark .usc-legend i { background:#2B3854; }
+    html.dark .usc-legend i { background:#2B3854; } html.dark .strip i { background:#B84444; }
     /* 單元清單三段進度條：深藍填色在深色底上看不見，改亮藍；危險區（#work 裡的規則比較優先）也要換成深底 */
-    html.dark .strip i::after { background:#7C9CFF; }
+    html.dark .strip i::after { background:var(--good-c); }
     html.dark .strip i.full::after { background:var(--good-c); }
     html.dark #work .danger-zone { background:#2A1416; border-color:#5A2328; }
     html.dark #work .danger-zone [data-slot="danger"] > .card + .card { border-top-color:#4A1F24; }
@@ -1624,13 +1625,15 @@
     <aside class="ulist" aria-label="單元清單">
       <div class="ulist-head">
         <div class="ulist-title"><h2>單元</h2><button class="icon-btn" type="button" id="ulist-hide" aria-label="收起單元清單" title="收起單元清單"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button></div>
-        <label class="ulist-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span class="sr">搜尋單元</span><input type="search" id="ulist-q" placeholder="搜尋單元"></label>
+        <div class="ulist-tools">
+          <label class="ulist-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><span class="sr">搜尋單元</span><input type="search" id="ulist-q" placeholder="搜尋單元"></label>
+          <button class="add-unit" type="button" id="ulist-add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新增單元</button>
+        </div>
       </div>
       <div class="ulist-scroll">
         <button class="ov-row" type="button" data-go-overview><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>總覽<span class="ov-count" id="ov-count" hidden></span></button>
         <div id="ulist-groups"><p class="muted" style="padding:8px 10px">載入中…</p></div>
       </div>
-      <button class="add-unit" type="button" id="ulist-add"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>新增單元</button>
     </aside>
 
     <main class="work" id="work" tabindex="-1">
@@ -1682,7 +1685,7 @@
         </div>
 
         <div class="view" data-pane-view="scores" hidden>
-          <div class="w-head"><div><h1>成績</h1><div class="w-sub muted">所有單元的成績；即時資料直接讀 Firebase</div></div></div>
+          <div class="w-head"><div><h1>成績</h1><div class="w-sub muted">所有單元的成績；學生一交卷就會出現在這裡</div></div></div>
           <div data-slot="scores"></div>
         </div>
 
@@ -5864,6 +5867,7 @@
       [].forEach.call(document.querySelectorAll('#ulist-groups .u-row'), function (r) {
         var u = units.filter(function (x) { return x.id === r.dataset.unit; })[0]; if (!u) return;
         var t = attnTag(u); if (!t) return;
+        var meta = r.querySelector('.meta'); if (meta) meta.textContent = TYPE_NAME[u.type] || ''; // 狀態已經在標籤上，說明列不再重複寫
         var pct = r.querySelector('.pct');
         var tag = document.createElement('span'); tag.className = 'u-tag ' + t[0]; tag.textContent = t[1];
         if (pct && !pct.textContent) pct.replaceWith(tag); else if (pct) pct.insertAdjacentElement('afterend', tag), tag.classList.add('below');
